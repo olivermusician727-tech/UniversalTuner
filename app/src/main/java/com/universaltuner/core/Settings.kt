@@ -15,6 +15,7 @@ data class TunerSettings(
     val lastTuning: String = "",
     val capo: Int = 0,
     val micDeviceName: String = "",
+    val realisticSound: Boolean = false,
 )
 
 val SAMPLE_RATES = listOf(22050, 44100, 48000)
@@ -39,6 +40,7 @@ class SettingsStore(context: Context) {
                 lastTuning = prefs.getString("lastTuning", d.lastTuning) ?: d.lastTuning,
                 capo = prefs.getInt("capo", d.capo).coerceIn(0, MAX_CAPO_FRETS),
                 micDeviceName = prefs.getString("micDeviceName", d.micDeviceName) ?: d.micDeviceName,
+                realisticSound = prefs.getBoolean("realisticSound", d.realisticSound),
             )
         } catch (_: Exception) {
             d
@@ -59,6 +61,7 @@ class SettingsStore(context: Context) {
             .putString("lastTuning", s.lastTuning)
             .putInt("capo", s.capo)
             .putString("micDeviceName", s.micDeviceName)
+            .putBoolean("realisticSound", s.realisticSound)
             .apply()
     }
 }

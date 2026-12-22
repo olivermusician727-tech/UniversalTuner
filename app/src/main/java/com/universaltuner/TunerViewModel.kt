@@ -87,8 +87,10 @@ class TunerViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- helpers -------------------------------------------------------------------------
 
-    private fun applyEngineParams(s: TunerSettings) =
+    private fun applyEngineParams(s: TunerSettings) {
         engine.setParams(s.sampleRate, s.duration, s.gap, s.volume)
+        engine.timbre = if (s.realisticSound) timbreFor(_state.value.instrument) else null
+    }
 
     private fun physicalNotes(st: UiState = _state.value) = getPhysicalNotesFor(st.instrument, st.tuning)
 
@@ -332,6 +334,8 @@ class TunerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setGap(v: Double) = updateSettings { it.copy(gap = v.coerceIn(0.0, 5.0)) }
     fun setBeepDuration(v: Double) = updateSettings { it.copy(beepDuration = v.coerceIn(0.1, 5.0)) }
+    fun setRealisticSound(on: Boolean) = updateSettings { it.copy(realisticSound = on) }
+
     fun setDuration(v: Double) = updateSettings { it.copy(duration = v.coerceIn(0.2, 10.0)) }
 
     fun setMicDevice(name: String) {
@@ -357,6 +361,7 @@ class TunerViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 a4 = d.a4, volume = d.volume, duration = d.duration, gap = d.gap,
                 sampleRate = d.sampleRate, beepDuration = d.beepDuration, micDeviceName = d.micDeviceName,
+                realisticSound = d.realisticSound,
             )
         }
         pushTarget()

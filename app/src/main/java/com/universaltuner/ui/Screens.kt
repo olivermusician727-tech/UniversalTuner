@@ -1,5 +1,12 @@
 package com.universaltuner.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -186,6 +193,20 @@ private fun SelectableRow(label: String, selected: Boolean, onClick: () -> Unit)
     HorizontalDivider()
 }
 
+/** Announces [message] whenever [key] changes (not on first composition), so TalkBack users hear the new state at once. */
+@Composable
+private fun AnnounceOnChange(key: Boolean, message: String) {
+    val view = LocalView.current
+    val seen = remember { booleanArrayOf(false) }
+    LaunchedEffect(key) {
+        if (seen[0]) view.announceForAccessibility(message) else seen[0] = true
+    }
+}
+
+/**
+ * One persistent [Button] whose look changes with [on]. It is never swapped for a different composable,
+ * so the accessibility node survives and TalkBack focus stays on the button the user tapped.
+ */
 @Composable
 private fun ToggleButton(
     label: String,
@@ -194,18 +215,23 @@ private fun ToggleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val desc = "$spoken, ${if (on) "on" else "off"}"
-    val sem = modifier
-        .height(56.dp)
-        .speakAs(desc, action = onClick)
-    if (on) {
-        Button(onClick = onClick, modifier = sem, contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)) {
-            Text(label, fontSize = 13.sp, maxLines = 1)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = sem, contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)) {
-            Text(label, fontSize = 13.sp, maxLines = 1)
-        }
+    val state = if (on) "on" else "off"
+    AnnounceOnChange(on, "$spoken $state")
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .height(56.dp)
+            .speakAs("$spoken, $state", action = onClick),
+        colors = if (on) ButtonDefaults.buttonColors()
+        else ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ),
+        border = if (on) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        elevation = if (on) ButtonDefaults.buttonElevation() else null,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+    ) {
+        Text(label, fontSize = 13.sp, maxLines = 1)
     }
 }
 
@@ -334,7 +360,7 @@ fun MenuScreen(
 fun InstrumentScreen(state: UiState, onUp: () -> Unit, onPick: (String) -> Unit) {
     SafeColumn {
         SecondaryHeader("Choose your instrument", onUp)
-        val names = remember { INSTRUMENTS.keys.toList() }
+        val names = remember { INSTRUMENTS.keys.sortedBy { it.lowercase() } }
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             items(names) { name ->
                 SelectableRow(name, name == state.instrument) { onPick(name) }
@@ -592,6 +618,23 @@ private fun SettingSlider(
 }
 
 @Composable
+private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    AnnounceOnChange(checked, "$label ${if (checked) "on" else "off"}")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
+    }
+    HorizontalDivider()
+}
+
+@Composable
 fun AdvancedScreen(
     state: UiState,
     onUp: () -> Unit,
@@ -600,6 +643,7 @@ fun AdvancedScreen(
     onGap: (Double) -> Unit,
     onBeep: (Double) -> Unit,
     onDuration: (Double) -> Unit,
+    onRealistic: (Boolean) -> Unit,
     onMic: (String) -> Unit,
     onReset: () -> Unit,
 ) {
@@ -622,6 +666,7 @@ fun AdvancedScreen(
             item { SettingSlider("Gap between repeats", s.gap, "seconds", 0.0..5.0, 0.1, onGap) }
             item { SettingSlider("Beep length", s.beepDuration, "seconds", 0.1..5.0, 0.1, onBeep) }
             item { SettingSlider("Tone length", s.duration, "seconds", 0.2..10.0, 0.2, onDuration) }
+            item { SettingSwitch("Realistic instrument sound", s.realisticSound, onRealistic) }
             item {
                 Text(
                     "Microphone device",
@@ -668,7 +713,9 @@ private val HELP_ITEMS = listOf(
     "Tune with frequency" to "Type a frequency in hertz, or change it with the step buttons: 10, 1 or 0.1 hertz down or up. " +
         "Play and Pause at the bottom start and stop a continuous sine tone at exactly that frequency. The pitch follows your changes while it plays.",
     "Advanced settings" to "Sample rate, A4 reference pitch (400 to 480 Hz), gap between tone repeats, beep length, " +
-        "reference tone length, and microphone device. Reset to defaults restores them all.",
+        "reference tone length, realistic instrument sound, and microphone device. Reset to defaults restores them all. " +
+        "Realistic instrument sound plays reference tones and in-tune beeps with the timbre of the selected instrument " +
+        "(plucked, bowed or soft harmonic). Tune with frequency always stays a pure sine.",
     "Navigate up" to "Found at the top right of every menu screen. Returns to the main screen and stops any reference tone.",
 )
 

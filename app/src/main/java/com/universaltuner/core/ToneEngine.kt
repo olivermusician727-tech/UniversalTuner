@@ -17,6 +17,9 @@ class ToneEngine {
     @Volatile var gap = 2.0
     @Volatile var volume = 0.22
 
+    /** When set, looping tones and beeps use this instrument timbre; the continuous tone is always a pure sine. */
+    @Volatile var timbre: Timbre? = null
+
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing
 
@@ -41,8 +44,14 @@ class ToneEngine {
     }
 
     private fun render(freq: Double, sr: Int, seconds: Double, vol: Double): ShortArray {
-        val key = "%.3f|%d|%.3f|%.3f".format(java.util.Locale.US, freq, sr, seconds, vol)
+        val tb = timbre
+        val key = "%.3f|%d|%.3f|%.3f|%s".format(java.util.Locale.US, freq, sr, seconds, vol, tb?.toString() ?: "sine")
         synchronized(cache) { cache[key]?.let { return it } }
+        if (tb != null) {
+            val synthesized = InstrumentSynth.render(tb, freq, sr, seconds, vol)
+            synchronized(cache) { cache[key] = synthesized }
+            return synthesized
+        }
         val frames = maxOf(1, (sr * seconds).toInt())
         val fadeLen = maxOf(1, (sr * 0.01).toInt())
         val out = ShortArray(frames)

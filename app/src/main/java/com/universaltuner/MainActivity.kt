@@ -152,6 +152,7 @@ private fun TunerApp(vm: TunerViewModel) {
             onGap = vm::setGap,
             onBeep = vm::setBeepDuration,
             onDuration = vm::setDuration,
+            onRealistic = vm::setRealisticSound,
             onMic = vm::setMicDevice,
             onReset = vm::resetToDefaults,
         )
